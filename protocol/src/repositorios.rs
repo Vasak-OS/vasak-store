@@ -341,6 +341,32 @@ Server = https://repo.vasak.net.ar/repo/$arch/$repo
     }
 
     #[test]
+    fn el_bloque_de_ejemplo_de_arch_no_es_un_repositorio() {
+        let texto = "\
+[core]
+Include = /etc/pacman.d/mirrorlist
+
+#[testing]
+#Include = /etc/pacman.d/mirrorlist
+
+# An example of a custom package repository.  See the pacman manpage for
+# tips on creating your own repositories.
+#[repo-name]
+#Server = ServerName
+#Include = IncludePath
+";
+        let repos = analizar(texto);
+        let nombres: Vec<&str> = repos.iter().map(|r| r.nombre.as_str()).collect();
+        assert!(
+            !nombres.contains(&"repo-name"),
+            "el ejemplo comentado no se lista: {nombres:?}"
+        );
+        // El apagado legítimo (Include con ruta absoluta) se sigue listando.
+        assert_eq!(nombres, vec!["core", "testing"]);
+        assert!(!repos.iter().find(|r| r.nombre == "testing").unwrap().activo);
+    }
+
+    #[test]
     fn options_no_es_un_repositorio() {
         assert!(analizar(EJEMPLO).iter().all(|r| r.nombre != "options"));
     }
