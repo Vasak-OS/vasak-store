@@ -49,6 +49,13 @@ pub struct Repositorio {
 /// de que la pantalla pueda ofrecer encenderlo: si sólo se mirara la
 /// configuración efectiva —lo que `pacman-conf` devuelve— los apagados no
 /// existirían y el conmutador no tendría qué mostrar.
+///
+/// No se listan los bloques que no se pueden usar: el `pacman.conf` de Arch trae
+/// un ejemplo comentado —`[repo-name]` con `Server = ServerName` e
+/// `Include = IncludePath`— que no es un repositorio sino documentación. Si se
+/// listara, encenderlo descomentaría esos placeholders y pacman moriría con
+/// «config file IncludePath could not be read». Un repositorio de verdad tiene o
+/// un `Server` que es una URL o un `Include` con una ruta absoluta.
 pub fn analizar(texto: &str) -> Vec<Repositorio> {
     let mut repositorios: Vec<Repositorio> = Vec::new();
 
@@ -89,7 +96,11 @@ pub fn analizar(texto: &str) -> Vec<Repositorio> {
         }
     }
 
-    repositorios.retain(|r| r.nombre != "options");
+    repositorios.retain(|r| {
+        r.nombre != "options"
+            && (r.servidores.iter().any(|s| servidor_valido(s))
+                || r.lista.as_deref().is_some_and(|l| l.starts_with('/')))
+    });
     repositorios
 }
 
