@@ -92,16 +92,47 @@ pub fn analizar(texto: &str) -> Vec<Repositorio> {
         if let Some(valor) = clave(contenido, "Server") {
             actual.servidores.push(valor.to_string());
         } else if let Some(valor) = clave(contenido, "Include") {
-            actual.lista = Some(valor.to_string());
+            // No dejar que un Include comentado posterior borre una ruta
+            // absoluta ya vista: pacman usa la absoluta y el bloque es un repo
+            // de verdad, aunque debajo haya un `#Include` de ejemplo.
+            let ya_absoluto = actual.lista.as_deref().is_some_and(|l| l.starts_with('/'));
+            if !ya_absoluto {
+                actual.lista = Some(valor.to_string());
+            }
         }
     }
 
     repositorios.retain(|r| {
         r.nombre != "options"
-            && (r.servidores.iter().any(|s| servidor_valido(s))
+            && (r.servidores.iter().any(|s| es_servidor_de_repo(s))
                 || r.lista.as_deref().is_some_and(|l| l.starts_with('/')))
     });
     repositorios
+}
+
+/// Si un `Server =` apunta a un repositorio de verdad, para decidir si el bloque
+/// se lista.
+///
+/// Acepta lo mismo que `servidor_valido` —http, https, ftp— más `file://`, que
+/// pacman permite para una réplica local y que la tienda no debería esconder. No
+/// se usa para validar lo que se agrega: eso sigue en `servidor_valido`, más
+/// estricto a propósito.
+fn es_servidor_de_repo(servidor: &str) -> bool {
+    servidor_valido(servidor) || servidor.starts_with("file://")
+}
+
+/// Si el texto ya tiene un bloque con ese nombre, encendido o apagado.
+///
+/// Mira las cabeceras crudas, no `analizar`: el ejemplo comentado de Arch no se
+/// lista como repositorio, pero su cabecera `[repo-name]` sigue en el archivo.
+/// Si `agregar` dedujera los duplicados de `analizar`, dejaría sumar un
+/// `[repo-name]` propio, y después `cambiar_estado` encendería también el bloque
+/// de ejemplo —escribiendo `Include = IncludePath` y rompiendo pacman—.
+fn tiene_bloque(texto: &str, nombre: &str) -> bool {
+    texto.lines().any(|linea| {
+        let (_, contenido) = descomentar(linea);
+        cabecera(contenido) == Some(nombre)
+    })
 }
 
 /// Separa el `#` de comentario del contenido de la línea.
@@ -213,7 +244,7 @@ pub fn agregar(
             "«{siglevel}» no es un nivel de firma que pacman entienda"
         ));
     }
-    if analizar(texto).iter().any(|r| r.nombre == nombre) {
+    if tiene_bloque(texto, nombre) {
         return Err(format!("ya hay un repositorio llamado {nombre}"));
     }
 
@@ -364,6 +395,40 @@ Include = /etc/pacman.d/mirrorlist
         // El apagado legítimo (Include con ruta absoluta) se sigue listando.
         assert_eq!(nombres, vec!["core", "testing"]);
         assert!(!repos.iter().find(|r| r.nombre == "testing").unwrap().activo);
+    }
+
+    #[test]
+    fn agregar_rechaza_el_nombre_del_ejemplo_de_arch_aunque_no_se_liste() {
+        let texto = "[core]\nInclude = /etc/pacman.d/mirrorlist\n\n#[repo-name]\n#Server = ServerName\n#Include = IncludePath\n";
+        assert!(analizar(texto).iter().all(|r| r.nombre != "repo-name"));
+        assert!(
+            agregar(
+                texto,
+                "repo-name",
+                "https://x.example/",
+                "Required DatabaseOptional"
+            )
+            .is_err(),
+            "agregar no puede duplicar la cabecera del ejemplo"
+        );
+    }
+
+    #[test]
+    fn un_repositorio_con_servidor_file_se_lista() {
+        let repos = analizar("[local]\nServer = file:///home/pkgs\n");
+        assert!(repos.iter().any(|r| r.nombre == "local"));
+    }
+
+    #[test]
+    fn un_include_comentado_no_absoluto_no_pisa_la_ruta_absoluta() {
+        let texto = "[custom]\nInclude = /etc/pacman.d/mirrorlist\n#Include = mirrorlist\n";
+        let repos = analizar(texto);
+        let custom = repos.iter().find(|r| r.nombre == "custom");
+        assert!(custom.is_some(), "el repositorio sigue listado");
+        assert_eq!(
+            custom.unwrap().lista.as_deref(),
+            Some("/etc/pacman.d/mirrorlist")
+        );
     }
 
     #[test]
