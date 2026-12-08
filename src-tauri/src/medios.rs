@@ -154,6 +154,11 @@ mod tests {
 
     #[tokio::test]
     async fn una_url_que_no_es_http_no_se_baja() {
+        // El cliente usa `rustls-no-provider`: sin un proveedor instalado,
+        // `reqwest::Client::new()` paniquea. En la app lo instala el arranque;
+        // acá hay que hacerlo, o la prueba depende de que otra la haya llamado
+        // antes en el mismo proceso —un flake por orden de ejecución—.
+        crate::tls::instalar();
         let cache = tempfile::tempdir().unwrap();
         let cliente = reqwest::Client::new();
         // `file://` es lo que importa acá: la URL sale de un archivo del
