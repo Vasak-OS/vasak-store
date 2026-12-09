@@ -1,7 +1,7 @@
 {
   "name": "vasak-store",
   "private": true,
-  "version": "0.10.10",
+  "version": "0.10.11",
   "type": "module",
   "scripts": {
     "dev": "bunx --bun vite",
@@ -14,31 +14,31 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@tailwindcss/vite": "^4.3.3",
-    "@tauri-apps/api": "^2.12.2",
-    "@tauri-apps/plugin-shell": "^2.4.1",
-    "@vasakgroup/plugin-config-manager": "^2.13.0",
-    "@vasakgroup/plugin-vicons": "^2.2.2",
-    "@vasakgroup/plugin-vsk-contextual-menu": "^2.0.3",
-    "@vasakgroup/plugin-vsk-journal": "^2.0.1",
-    "@vasakgroup/tauri-plugin-i18n": "^2.3.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-shell": "^2.6.0",
+    "@vasakgroup/plugin-config-manager": "^2.13.1",
+    "@vasakgroup/plugin-vicons": "^2.2.3",
+    "@vasakgroup/plugin-vsk-contextual-menu": "^2.0.4",
+    "@vasakgroup/plugin-vsk-journal": "^2.0.2",
+    "@vasakgroup/tauri-plugin-i18n": "^2.3.2",
     "@vasakgroup/vue-libvasak": "^2.24.0",
     "pinia": "^3.0.4",
-    "vue": "^3.5.43",
-    "vue-router": "^4.6.4"
+    "vue": "^3.5.47",
+    "vue-router": "^4.6.5"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.5.15",
+    "@biomejs/biome": "^2.6.10",
     "@happy-dom/global-registrator": "^20.14.6",
-    "@tauri-apps/cli": "^2.12.1",
-    "@types/bun": "^1.4.2",
-    "@types/node": "^26.6.4",
-    "@vitejs/plugin-vue": "^6.0.9",
-    "@vue/test-utils": "^2.5.1",
+    "@tauri-apps/cli": "^2.13.0",
+    "@types/bun": "^1.4.5",
+    "@types/node": "^26.6.11",
+    "@vitejs/plugin-vue": "^6.1.1",
+    "@vue/test-utils": "^2.6.0",
     "happy-dom": "^20.14.6",
-    "tailwindcss": "^4.3.3",
+    "tailwindcss": "^4.3.5",
     "typescript": "^5.9.3",
-    "vite": "^7.3.7",
+    "vite": "^7.3.8",
     "vue-tsc": "3.3.11"
   },
   "vasak": {
