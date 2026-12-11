@@ -26,7 +26,7 @@ const minor = (version: string) => version.split('.').slice(0, 2).join('.');
 
 /** Versión npm resuelta de la dependencia de nivel superior (no las copias anidadas bajo otros paquetes). */
 function versionNpmResuelta(paquete: string): string | undefined {
-	const escapado = paquete.replace(/[/.]/g, '\\$&');
+	const escapado = paquete.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 	const coincidencia = new RegExp(`^\\s{4}"${escapado}": \\["${escapado}@([^"]+)"`, 'm').exec(
 		bunLock
 	);
