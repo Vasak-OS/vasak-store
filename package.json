@@ -1,7 +1,7 @@
 {
   "name": "vasak-store",
   "private": true,
-  "version": "0.10.13",
+  "version": "0.10.14",
   "type": "module",
   "scripts": {
     "dev": "bunx --bun vite",
@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
-    "@tauri-apps/api": "^2.12.2",
+    "@tauri-apps/api": "~2.12",
     "@tauri-apps/plugin-shell": "^2.4.1",
     "@vasakgroup/plugin-config-manager": "^2.13.0",
     "@vasakgroup/plugin-vicons": "^2.2.2",
@@ -30,7 +30,7 @@
   "devDependencies": {
     "@biomejs/biome": "^2.5.15",
     "@happy-dom/global-registrator": "^20.14.6",
-    "@tauri-apps/cli": "^2.12.1",
+    "@tauri-apps/cli": "~2.12",
     "@types/bun": "^1.4.2",
     "@types/node": "^26.6.4",
     "@vitejs/plugin-vue": "^6.0.9",
@@ -48,6 +48,8 @@
       "vue-router": "La 5 es un salto mayor del enrutador, y lo que hay que verificar —que cada vista de la tienda cargue y que volver atrás funcione— no lo dice ninguna prueba automática. Este PR sube el rango a la 5 para revisar; falta probarlo en sesión con `--features custom-protocol` antes de mergear. Se saca esta nota recién con esa verificación hecha.",
       "vite": "La 8 cambia rollup por rolldown: es cambiar cómo se empaqueta la ventana y eso no lo verifica ninguna prueba. Va en su propio PR, que abra la tienda en una sesión con `--features custom-protocol`. Se saca con ese PR.",
       "vue-tsc": "La 3.3.12 pierde el nombre de un slot con alcance: en `RepositoriesView.vue` el segundo `<template #default=\"{ id }\">` de `FormGroup` da «Cannot find name 'id'» (TS2304) y el typecheck se cae; con la 3.3.11 pasa limpio. Va fija en `3.3.11` —sin acento: la que se evita es un parche, y `~` también la alcanza— para que `bun update` no la vuelva a traer. Se saca cuando una versión nueva pase `vue-tsc --noEmit` sin tocar la vista.",
+      "@tauri-apps/api": "La npm 2.13 adelanta al crate `tauri`, que tope en 2.12.x (no hay crate 2.13): el CLI de Tauri corta `tauri build` cuando la minor de npm no casa con la del crate. Va fija en `~2.12` hasta que publiquen el crate `tauri` 2.13. Se saca junto con la nota de `@tauri-apps/cli`.",
+      "@tauri-apps/cli": "Atada a `~2.12` por lo mismo que `@tauri-apps/api`: el CLI tiene que quedar en la misma familia que el crate `tauri` (2.12.x) para no reintroducir el desalineado. Se saca cuando el crate `tauri` llegue a 2.13.",
       "gtk (crate de Rust)": "Va atado a la 0.18 que usan tauri y webkit2gtk: una versión distinta metería una segunda copia de los enlaces a GTK. Se saca cuando tauri suba de gtk-rs."
     }
   }
