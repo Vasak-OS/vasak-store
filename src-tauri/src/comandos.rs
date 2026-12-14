@@ -7,7 +7,6 @@
 //! veinte megas de catálogo, hablar con un servidor. Un solo comando sin `async`
 //! alcanza para que la tienda parezca colgada.
 
-use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -19,6 +18,7 @@ use vasak_store_protocol::Previsualizacion;
 use crate::ajustes::{self, Ajustes};
 use crate::appimage::{self, AppImage};
 use crate::aur;
+use crate::backend::{self, PackageBackend};
 use crate::cliente::{Cliente, Final, Linea};
 use crate::lector::Lector;
 use crate::medios;
@@ -99,6 +99,34 @@ impl Estado {
             *guardado = None;
         }
     }
+
+    /// El backend de pacman, armado con lo que necesita para leer y para bajar
+    /// las capturas de una ficha.
+    fn pacman(&self) -> backend::PacmanBackend {
+        backend::PacmanBackend::new(self.lector.clone(), self.http.clone(), self.cache.clone())
+    }
+}
+
+/// Las fuentes de paquetes habilitadas para una búsqueda, en una lista que
+/// `fusionar` recorre sin saber cuáles son.
+///
+/// **Es acá, y no en `buscar`, donde se registra una fuente nueva.** `buscar`
+/// sólo pide esta lista y delega: sumar un backend —apt u otro— es agregar una
+/// línea acá, con su condición de habilitado, y la fusión no se toca.
+///
+/// Hoy pacman y los AppImage van siempre; el AUR sólo si la persona lo encendió.
+async fn backends_de_busqueda(estado: &Estado, incluir_aur: bool) -> Vec<Box<dyn PackageBackend>> {
+    let mut backends: Vec<Box<dyn PackageBackend>> = Vec::new();
+    // Los AppImage trabajan sobre la lista cacheada del estado: el mismo recorrido
+    // que ve el comando `appimages`, sin volver a tocar el disco en cada tecla.
+    backends.push(Box::new(backend::AppImageBackend::new(
+        estado.appimages().await,
+    )));
+    backends.push(Box::new(estado.pacman()));
+    if incluir_aur {
+        backends.push(Box::new(backend::AurBackend::new()));
+    }
+    backends
 }
 
 #[tauri::command]
@@ -133,11 +161,15 @@ pub async fn descubrir(estado: State<'_, Estado>) -> Result<Descubrimiento, Stri
     Ok(portada)
 }
 
-/// Busca en los repositorios y, si se pide, también en el AUR.
+/// Busca en todas las fuentes habilitadas y las fusiona en una sola página.
 ///
-/// El AUR va después y aparte: son dos fuentes con dos niveles de confianza
-/// distintos, y mezclarlas ordenadas por relevancia haría que un paquete que
-/// alguien subió ayer pueda aparecer antes que el oficial con el mismo nombre.
+/// `buscar` no mezcla a mano: arma la lista de backends habilitados
+/// —`backends_de_busqueda`— y la pasa a `backend::fusionar`, que los recorre en
+/// el orden que cada uno declara. El AUR va después y aparte porque es la fuente
+/// de menos confianza: mezclarla por relevancia haría que un paquete que alguien
+/// subió ayer pueda aparecer antes que el oficial con el mismo nombre. Ese orden,
+/// la deduplicación y el límite viven en la política de cada backend y en el
+/// motor, no acá.
 #[tauri::command]
 pub async fn buscar(
     estado: State<'_, Estado>,
@@ -146,53 +178,22 @@ pub async fn buscar(
     limite: Option<usize>,
 ) -> Result<Pagina, String> {
     let limite = limite.unwrap_or(LIMITE);
-    let mut pagina = estado.lector.buscar(texto.clone(), limite).await;
-
-    // Los AppImage van primero: son pocos y son de la persona, así que si uno
-    // coincide es casi seguro el que buscaba.
-    let suyos: Vec<Tarjeta> = estado
-        .appimages()
-        .await
-        .iter()
-        .filter(|a| crate::lector::puntaje(&texto, &a.id, &a.titulo).is_some())
-        .map(|a| a.como_tarjeta())
-        .collect();
-    pagina.total += suyos.len();
-    for (posicion, tarjeta) in suyos.into_iter().enumerate() {
-        pagina.resultados.insert(posicion, tarjeta);
-    }
-
-    if incluir_aur {
-        // Un fallo del AUR no puede llevarse puesta la búsqueda: si no hay red,
-        // lo de los repositorios sigue estando y es lo que importa.
-        if let Ok(del_aur) = aur::buscar(&texto).await {
-            let ya_estan: HashSet<String> =
-                pagina.resultados.iter().map(|t| t.nombre.clone()).collect();
-            let suman: Vec<Tarjeta> = del_aur
-                .into_iter()
-                .filter(|t| !ya_estan.contains(&t.nombre))
-                .collect();
-            pagina.total += suman.len();
-            pagina.resultados.extend(suman);
-        }
-    }
-
-    // El límite se aplica al final y no a cada fuente: pedir sesenta y recibir
-    // ciento veinte —sesenta de cada lado— es lo que hacía antes, y la lista
-    // terminaba con el doble de lo que se pidió.
-    pagina.resultados.truncate(limite);
-
-    Ok(pagina)
+    let backends = backends_de_busqueda(&estado, incluir_aur).await;
+    Ok(backend::fusionar(&backends, &texto, limite).await)
 }
 
+/// Lo instalado que coincide con el texto.
+///
+/// Sólo los paquetes de pacman, como siempre: la lista de «instaladas» no mezcla
+/// fuentes. Por eso va directo al backend de pacman y no por `fusionar`.
 #[tauri::command]
 pub async fn instaladas(estado: State<'_, Estado>, texto: String) -> Result<Pagina, String> {
-    Ok(estado.lector.instaladas(texto).await)
+    estado.pacman().list_installed(&texto).await
 }
 
 #[tauri::command]
 pub async fn actualizaciones(estado: State<'_, Estado>) -> Result<Vec<Tarjeta>, String> {
-    Ok(estado.lector.actualizaciones().await)
+    estado.pacman().list_updates().await
 }
 
 #[tauri::command]
@@ -208,39 +209,29 @@ pub async fn de_categoria(
 }
 
 /// La ficha entera, con las capturas ya bajadas al disco.
+///
+/// Es una fuente o la otra, no una fusión: la ventana dice de cuál pide la ficha.
+/// El backend de pacman trae la ficha con las capturas ya bajadas; el del AUR, sin
+/// capturas. Si no existe, el mensaje de error depende de dónde se buscó.
 #[tauri::command]
 pub async fn detalle(
     estado: State<'_, Estado>,
     nombre: String,
     del_aur: bool,
 ) -> Result<Detalle, String> {
-    if del_aur {
-        return aur::detalle(&nombre)
-            .await?
-            .ok_or_else(|| format!("el AUR no tiene ningún paquete llamado {nombre}"));
-    }
+    let encontrado = if del_aur {
+        backend::AurBackend::new().details(&nombre).await?
+    } else {
+        estado.pacman().details(&nombre).await?
+    };
 
-    let (mut detalle, capturas) = estado
-        .lector
-        .detalle(nombre.clone())
-        .await
-        .ok_or_else(|| format!("no hay ningún paquete llamado {nombre}"))?;
-
-    // Las capturas se bajan en paralelo: son tres o cuatro servidores
-    // distintos y esperarlos de a uno multiplica la espera por cuatro.
-    let bajadas = futures_util::future::join_all(capturas.into_iter().map(|captura| {
-        let cache = estado.cache.clone();
-        let http = estado.http.clone();
-        async move {
-            medios::traer_captura(&captura.url, &cache, &http)
-                .await
-                .map(|ruta| (ruta, captura.titulo))
+    encontrado.ok_or_else(|| {
+        if del_aur {
+            format!("el AUR no tiene ningún paquete llamado {nombre}")
+        } else {
+            format!("no hay ningún paquete llamado {nombre}")
         }
-    }))
-    .await;
-
-    crate::lector::con_capturas(&mut detalle, bajadas.into_iter().flatten().collect());
-    Ok(detalle)
+    })
 }
 
 /// El PKGBUILD de un paquete del AUR, para poder leerlo antes de compilarlo.

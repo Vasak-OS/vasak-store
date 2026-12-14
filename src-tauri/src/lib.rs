@@ -14,6 +14,9 @@
 
 mod ajustes;
 mod appimage;
+// Pública para que la caracterización de la fusión de fuentes pueda implementar
+// `PackageBackend` con backends de mentira y medir el motor `fusionar`.
+pub mod backend;
 // Públicos para la prueba que consulta el AUR de verdad: es la única que
 // comprueba que el cliente HTTP se pueda construir, y eso no se ve compilando.
 pub mod aur;

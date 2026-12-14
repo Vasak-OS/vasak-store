@@ -5345,6 +5345,7 @@ version = "0.10.14"
 dependencies = [
  "alpm",
  "alpm-utils",
+ "async-trait",
  "flate2",
  "futures-util",
  "gtk",
