@@ -534,4 +534,132 @@ mod pruebas {
         assert!(p.resultados.is_empty());
         assert_eq!(p.total, 0);
     }
+
+    fn imagen(id: &str, titulo: &str) -> AppImage {
+        AppImage {
+            id: id.to_string(),
+            titulo: titulo.to_string(),
+            ruta: format!("/home/x/{id}.AppImage"),
+            tamano: 2048,
+            integrado: 1_700_000_000,
+            en_el_menu: true,
+            administrado: true,
+        }
+    }
+
+    fn appimages() -> AppImageBackend {
+        AppImageBackend::new(vec![
+            imagen("obsidian", "Obsidian"),
+            imagen("kdenlive-24", "Editor de video"),
+        ])
+    }
+
+    #[tokio::test]
+    async fn appimage_busca_por_id_y_por_titulo() {
+        let b = appimages();
+        let por_id = b.search("obsid", 60).await.unwrap();
+        assert_eq!(claves(&por_id), ["obsidian@appimage"]);
+        assert_eq!(por_id.total, 1);
+        let por_titulo = b.search("video", 60).await.unwrap();
+        assert_eq!(claves(&por_titulo), ["kdenlive-24@appimage"]);
+    }
+
+    #[tokio::test]
+    async fn appimage_sin_coincidencias_devuelve_vacio_y_texto_vacio_trae_todos() {
+        let b = appimages();
+        let nada = b.search("zzzz", 60).await.unwrap();
+        assert!(nada.resultados.is_empty());
+        assert_eq!(nada.total, 0);
+        let todos = b.search("", 60).await.unwrap();
+        assert_eq!(todos.resultados.len(), 2);
+        assert_eq!(todos.total, 2);
+    }
+
+    #[tokio::test]
+    async fn appimage_instalados_filtran_igual_que_la_busqueda() {
+        let b = appimages();
+        let p = b.list_installed("obsid").await.unwrap();
+        assert_eq!(claves(&p), ["obsidian@appimage"]);
+        assert_eq!(p.total, 1);
+        assert_eq!(b.list_installed("").await.unwrap().total, 2);
+        assert_eq!(b.list_installed("zzzz").await.unwrap().total, 0);
+    }
+
+    #[tokio::test]
+    async fn la_tarjeta_de_un_appimage_dice_que_esta_instalado() {
+        let p = appimages().search("obsidian", 60).await.unwrap();
+        let t = &p.resultados[0];
+        assert_eq!(t.nombre, "obsidian");
+        assert_eq!(t.titulo, "Obsidian");
+        assert_eq!(t.repositorio, "appimage");
+        assert!(matches!(t.origen, Origen::Appimage));
+        assert!(t.instalada);
+        assert_eq!(t.tamano, 2048);
+    }
+
+    #[tokio::test]
+    async fn appimage_no_tiene_actualizaciones_ni_ficha_y_declara_su_politica() {
+        let b = appimages();
+        assert!(b.list_updates().await.unwrap().is_empty());
+        assert!(b.details("obsidian").await.unwrap().is_none());
+        assert_eq!(b.id(), "appimage");
+        assert_eq!(
+            b.merge_policy(),
+            MergePolicy {
+                order: 10,
+                dedup: false
+            }
+        );
+    }
+
+    #[tokio::test]
+    async fn aur_no_lleva_registro_de_instalados_ni_actualizaciones() {
+        let b = AurBackend::new();
+        let p = b.list_installed("yay").await.unwrap();
+        assert!(p.resultados.is_empty());
+        assert_eq!(p.total, 0);
+        assert!(b.list_updates().await.unwrap().is_empty());
+        assert_eq!(b.id(), "aur");
+        assert_eq!(
+            b.merge_policy(),
+            MergePolicy {
+                order: 30,
+                dedup: true
+            }
+        );
+    }
+
+    #[test]
+    fn pacman_declara_su_id_y_su_politica() {
+        crate::tls::instalar();
+        let b = PacmanBackend::new(
+            Lector::sin_hilo(),
+            Client::new(),
+            std::path::PathBuf::from("/tmp"),
+        );
+        assert_eq!(b.id(), "pacman");
+        assert_eq!(
+            b.merge_policy(),
+            MergePolicy {
+                order: 20,
+                dedup: false
+            }
+        );
+    }
+
+    #[tokio::test]
+    async fn pacman_con_el_lector_caido_aporta_paginas_vacias() {
+        crate::tls::instalar();
+        let b = PacmanBackend::new(
+            Lector::sin_hilo(),
+            Client::new(),
+            std::path::PathBuf::from("/tmp"),
+        );
+        let p = b.search("firefox", 60).await.unwrap();
+        assert!(p.resultados.is_empty());
+        assert_eq!(p.total, 0);
+        assert_eq!(b.list_installed("x").await.unwrap().total, 0);
+        assert!(b.list_updates().await.unwrap().is_empty());
+        assert!(b.details("firefox").await.unwrap().is_none());
+    }
 }

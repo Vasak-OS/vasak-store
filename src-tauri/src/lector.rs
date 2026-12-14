@@ -96,6 +96,14 @@ impl Lector {
         Lector { envio }
     }
 
+    /// Un lector sin hilo detrás, para pruebas: toda pregunta se queda sin
+    /// respuesta, como si el hilo hubiera muerto.
+    #[cfg(test)]
+    pub fn sin_hilo() -> Lector {
+        let (envio, _) = unbounded_channel::<Consulta>();
+        Lector { envio }
+    }
+
     async fn preguntar<T>(&self, armar: impl FnOnce(oneshot::Sender<T>) -> Consulta) -> Option<T> {
         let (responder, respuesta) = oneshot::channel();
         self.envio.send(armar(responder)).ok()?;
