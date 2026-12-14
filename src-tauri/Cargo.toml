@@ -22,6 +22,10 @@ serde.workspace = true
 serde_json.workspace = true
 zbus.workspace = true
 tokio.workspace = true
+# Para poder tener un trait con métodos `async` usado como objeto
+# (`dyn PackageBackend`): hace falta para iterar fuentes de paquetes heterogéneas
+# detrás de una misma interfaz. Ver `backend.rs`.
+async-trait = "0.1"
 
 # Leer las bases de datos de pacman. Esto **no** necesita privilegios: buscar,
 # listar lo instalado y calcular qué se puede actualizar son lecturas de
