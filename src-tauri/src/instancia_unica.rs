@@ -26,15 +26,20 @@ const APP_ID: &str = "vasak-store";
 /// rutear. (El ruteo de deep-links `vsk-store://…` es una feature aparte, ver
 /// el cuerpo del PR.)
 pub fn traer_al_frente(app: &AppHandle) {
-    let Some(ventana) = app.get_webview_window("main") else {
-        return;
-    };
-    let _ = ventana.unminimize();
-    let _ = ventana.show();
-    let _ = ventana.set_focus();
+    // El foco directo sólo aplica si la ventana ya existe. Una segunda
+    // invocación podría llegar mientras el primer proceso todavía está creando
+    // `main` —la ventana se construye después de que este callback quede
+    // registrado—: ahí no hay ventana que enfocar, pero el pedido al escritorio
+    // se manda igual para no perder la activación en esa ventana de arranque.
+    if let Some(ventana) = app.get_webview_window("main") {
+        let _ = ventana.unminimize();
+        let _ = ventana.show();
+        let _ = ventana.set_focus();
+    }
     // En Wayland `set_focus` no alcanza: un cliente no puede traerse solo al
     // frente, el protocolo no lo permite. Hay que pedírselo al escritorio por
-    // D-Bus, igual que vasak-settings y vasak-text.
+    // D-Bus, igual que vasak-settings y vasak-text. Va siempre, exista o no la
+    // ventana todavía.
     tauri::async_runtime::spawn(pedir_al_frente());
 }
 
