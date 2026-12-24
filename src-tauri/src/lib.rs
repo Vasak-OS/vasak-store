@@ -27,6 +27,10 @@ pub mod catalogo;
 mod cliente;
 mod comandos;
 mod commands;
+// Pública para que la prueba de instancia única pueda medir `present_app_message`
+// sin levantar el escritorio. El resto del módulo es pegamento de entorno,
+// excluido de la cobertura en `app.yml` (ver el encabezado del módulo).
+pub mod instancia_unica;
 mod lector;
 mod locales;
 mod medios;
@@ -51,6 +55,16 @@ pub fn run() {
         // pánico mientras arranca otro plugin es de los más probables y de los
         // que menos rastro dejan.
         .plugin(tauri_plugin_vsk_journal::init())
+        // Una sola instancia. Reabrir la tienda con la ventana ya abierta
+        // —desde el menú, un segundo clic en el lanzador— trae al frente la que
+        // ya está en lugar de levantar otro backend y otro WebKit de ~150 MB.
+        // Es el grueso del ahorro de Vasak-OS/.github#60. La tienda no recibe
+        // argumentos, así que el callback sólo enfoca; va **después** del
+        // diario para no perder el rastro de un pánico al arrancar. Ver
+        // `instancia_unica`.
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            instancia_unica::traer_al_frente(app);
+        }))
         // El idioma de la sesión, con la ruta explícita de los catálogos: el
         // plugin sólo prueba rutas relativas al ejecutable y al directorio de
         // trabajo, y ninguna existe cuando el binario está en /usr/bin.
