@@ -3,13 +3,18 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { useConfigStore } from '@vasakgroup/plugin-config-manager';
 import { onMounted, onUnmounted, type Ref, ref } from 'vue';
+import { useRouter } from 'vue-router';
 import OperationPanel from '@/components/store/OperationPanel.vue';
 import WindowAppLayout from '@/layouts/WindowAppLayout.vue';
 import { useOperaciones } from '@/stores/operaciones';
 import { useTienda } from '@/stores/tienda';
+import { type AccionNavegacion, enlaceDeApertura } from '@/tools/api';
+import { destinoDe } from '@/tools/navegacion';
 import { saveTheme } from '@/tools/theme-cache';
 
 const unListenConfig: Ref<UnlistenFn | null> = ref(null);
+const unListenNavegar: Ref<UnlistenFn | null> = ref(null);
+const router = useRouter();
 const operaciones = useOperaciones();
 const tienda = useTienda();
 
@@ -43,10 +48,37 @@ onMounted(async () => {
 	} catch (error: unknown) {
 		console.error('No se pudo escuchar los cambios de configuración', error);
 	}
+
+	// Una segunda invocación (abrir un `vsk-store://` con la tienda ya abierta)
+	// llega por acá en vez de levantar otra ventana.
+	// Si el evento llega antes que la respuesta de `enlaceDeApertura()`, esa
+	// respuesta puede traer el enlace VIEJO de argv: Tauri no ordena el despacho
+	// de un evento contra el resultado de un invoke. El flag evita que el
+	// arranque en frío pise una navegación más nueva ya hecha por el evento.
+	let yaNavegoPorEnlace = false;
+	try {
+		unListenNavegar.value = await listen<AccionNavegacion>('navegar-a', (e) => {
+			yaNavegoPorEnlace = true;
+			router.push(destinoDe(e.payload)).catch((error: unknown) => {
+				console.error('No se pudo navegar al enlace recibido', error);
+			});
+		});
+	} catch (error: unknown) {
+		console.error('No se pudo escuchar la navegación por enlace', error);
+	}
+
+	// El deep-link con el que se abrió la app (arranque en frío).
+	try {
+		const accion = await enlaceDeApertura();
+		if (accion && !yaNavegoPorEnlace) await router.push(destinoDe(accion));
+	} catch (error: unknown) {
+		console.error('No se pudo abrir el enlace de apertura', error);
+	}
 });
 
 onUnmounted(() => {
 	unListenConfig.value?.();
+	unListenNavegar.value?.();
 	operaciones.soltarTodo();
 });
 </script>

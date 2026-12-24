@@ -206,11 +206,15 @@ onMounted(async () => {
 			})
 			.catch(() => {});
 	}
-	await load();
 
 	// El AUR también: encenderlo desde Repositorios tiene que cambiar lo que se
-	// ve acá sin volver a escribir la búsqueda.
+	// ve acá sin volver a escribir la búsqueda. Va ANTES del load inicial: un
+	// deep-link puede cambiar la query mientras ese load está pendiente, y sin el
+	// watcher puesto esa navegación se perdería (la ruta se reutiliza, onMounted
+	// no corre de nuevo). Con el watcher ya puesto, el cambio dispara un load más
+	// nuevo y el chequeo de obsolescencia descarta la respuesta vieja.
 	watch([categoria, texto, () => ajustes.aur], load);
+	await load();
 });
 watch(
 	() => operaciones.enCurso,

@@ -50,6 +50,11 @@ pub fn run() {
     tls::instalar();
 
     tauri::Builder::default()
+        // El enlace pendiente que deja una segunda instancia mientras la ventana
+        // todavía arranca. Va junto al builder, antes de los plugins, porque el
+        // callback de instancia única lo usa. Ver
+        // `vasak_store_deeplink::EnlacePendiente`.
+        .manage(vasak_store_deeplink::EnlacePendiente::default())
         // El diario del sistema, con el nombre de esta aplicación. Va
         // **primero** de todos los plugins: instala el gancho de pánico, y un
         // pánico mientras arranca otro plugin es de los más probables y de los
@@ -58,12 +63,12 @@ pub fn run() {
         // Una sola instancia. Reabrir la tienda con la ventana ya abierta
         // —desde el menú, un segundo clic en el lanzador— trae al frente la que
         // ya está en lugar de levantar otro backend y otro WebKit de ~150 MB.
-        // Es el grueso del ahorro de Vasak-OS/.github#60. La tienda no recibe
-        // argumentos, así que el callback sólo enfoca; va **después** del
-        // diario para no perder el rastro de un pánico al arrancar. Ver
-        // `instancia_unica`.
-        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
-            instancia_unica::traer_al_frente(app);
+        // Es el grueso del ahorro de Vasak-OS/.github#60. Y si la reapertura
+        // trae un deep-link `vsk-store://…`, el callback además rutea a esa
+        // pantalla (Vasak-OS/vasak-store#61). Va **después** del diario para no
+        // perder el rastro de un pánico al arrancar. Ver `instancia_unica`.
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            instancia_unica::reabrir(app, argv);
         }))
         // El idioma de la sesión, con la ruta explícita de los catálogos: el
         // plugin sólo prueba rutas relativas al ejecutable y al directorio de
@@ -155,6 +160,7 @@ pub fn run() {
             comandos::integrar_appimage,
             comandos::quitar_appimage,
             comandos::ejecutar_appimage,
+            comandos::enlace_de_apertura,
             commands::webkit::tune_webview,
         ])
         .run(tauri::generate_context!())

@@ -155,6 +155,20 @@ export interface FinalDeOperacion {
 	error: string;
 }
 
+/**
+ * Destino al que apunta un deep-link `vsk-store://`, ya resuelto por el
+ * backend. Espeja la forma serde-tagged de Rust: no se cambia de un lado sin
+ * el otro.
+ */
+export type AccionNavegacion =
+	| { tipo: 'detalle'; origen: Origen; nombre: string }
+	| { tipo: 'buscar'; texto: string }
+	| { tipo: 'categoria'; id: string }
+	| { tipo: 'seccion'; nombre: string };
+
+/** El deep-link con el que se abrió la app (arranque en frío), si lo hubo. */
+export const enlaceDeApertura = () => invoke<AccionNavegacion | null>('enlace_de_apertura');
+
 export const descubrir = () => invoke<Descubrimiento>('descubrir');
 
 export const buscar = (texto: string, incluirAur: boolean, limite?: number) =>

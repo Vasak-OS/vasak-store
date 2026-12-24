@@ -1,0 +1,19 @@
+[package]
+name = "vasak-store-deeplink"
+description = "El ruteo de los deep-links vsk-store:// a una acción de navegación"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+# Parsear el deep-link y decodear a mano los segmentos del path (que `url` no
+# decodea; la query sí). Ver el encabezado de `lib.rs`.
+url = "2"
+percent-encoding = "2"
+
+[dev-dependencies]
+# Sólo para la prueba que fija la forma JSON del enum —el `tag` que espera el
+# frontend—. No es dependencia de la biblioteca.
+serde_json.workspace = true
