@@ -479,9 +479,10 @@ pub async fn quitar_appimage(estado: State<'_, Estado>, ruta: String) -> Result<
 ///
 /// Primero drena lo pendiente —lo que dejó una segunda instancia mientras la
 /// ventana todavía arrancaba, que es la carrera que resuelve
-/// [`crate::enlace::EnlacePendiente`]— y, si no había nada, mira los argumentos
-/// de la línea de órdenes, que es el caso frío: la **primera** instancia abierta
-/// directamente con el enlace, `vasak-store vsk-store://app/firefox`.
+/// [`vasak_store_deeplink::EnlacePendiente`]— y, si no había nada, mira los
+/// argumentos de la línea de órdenes, que es el caso frío: la **primera**
+/// instancia abierta directamente con el enlace,
+/// `vasak-store vsk-store://app/firefox`.
 ///
 /// La única excepción al `async` del encabezado, y a propósito: lo que la regla
 /// evita es congelar el hilo de GTK con algo que tarda, y acá no tarda nada
@@ -491,11 +492,11 @@ pub async fn quitar_appimage(estado: State<'_, Estado>, ruta: String) -> Result<
 /// secas, y acá no hay ningún error que ese `Result` pudiera llevar.
 #[tauri::command]
 pub fn enlace_de_apertura(
-    pendiente: State<'_, crate::enlace::EnlacePendiente>,
-) -> Option<crate::enlace::AccionNavegacion> {
+    pendiente: State<'_, vasak_store_deeplink::EnlacePendiente>,
+) -> Option<vasak_store_deeplink::AccionNavegacion> {
     pendiente
         .tomar()
-        .or_else(|| crate::enlace::de_argumentos(std::env::args().skip(1)))
+        .or_else(|| vasak_store_deeplink::de_argumentos(std::env::args().skip(1)))
 }
 
 /// Arranca un AppImage.

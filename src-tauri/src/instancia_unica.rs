@@ -51,20 +51,21 @@ pub fn traer_al_frente(app: &AppHandle) {
 ///
 /// Lo llama el callback de `tauri-plugin-single-instance`, **dentro** del
 /// proceso vivo (ver el encabezado del módulo): la segunda invocación sólo
-/// dispara esto y sale, sin un segundo backend. El parseo del enlace vive en
-/// `crate::enlace`, que es lógica pura y sí se mide; acá queda sólo el pegamento
-/// de entorno —enfocar, emitir el evento— que `app.yml` excluye.
+/// dispara esto y sale, sin un segundo backend. El parseo del enlace vive en el
+/// crate `vasak_store_deeplink`, que es lógica pura y sí se mide; acá queda sólo
+/// el pegamento de entorno —enfocar, emitir el evento— que `app.yml` excluye.
 pub fn reabrir(app: &AppHandle, argv: Vec<String>) {
     traer_al_frente(app);
 
     // El primer argumento es el ejecutable; los deep-links vienen después, igual
     // que en `vasak-text`.
-    if let Some(accion) = crate::enlace::de_argumentos(argv.into_iter().skip(1)) {
+    if let Some(accion) = vasak_store_deeplink::de_argumentos(argv.into_iter().skip(1)) {
         // Se guarda **y** se emite, por la misma carrera que en `vasak-text`: un
         // evento emitido antes de que el frontend registre su `listen` no llega
         // a nadie, y eso pasa si la ventana todavía está arrancando. Guardado, lo
-        // recoge el comando `enlace_de_apertura`. Ver `crate::enlace::EnlacePendiente`.
-        app.state::<crate::enlace::EnlacePendiente>()
+        // recoge el comando `enlace_de_apertura`. Ver
+        // `vasak_store_deeplink::EnlacePendiente`.
+        app.state::<vasak_store_deeplink::EnlacePendiente>()
             .guardar(accion.clone());
         if let Some(ventana) = app.get_webview_window("main") {
             let _ = ventana.emit(EVENTO_NAVEGAR, accion);

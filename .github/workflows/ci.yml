@@ -38,10 +38,11 @@ jobs:
       # cobertura que se le pasa a Sonar. Sin esto las pruebas no corrían en
       # ningún PR, y un PR que sólo toca Rust pasaba la puerta sin medir nada
       # (Vasak-OS/.github#25).
-      # Sólo el protocolo: el daemon y la aplicación enlazan `libalpm`, que no
-      # existe en el runner de Ubuntu. Se prueba lo que compila ahí, sin
+      # El protocolo y el ruteo de deep-links: los dos son crates puros y
+      # compilan en el runner. El daemon y la aplicación enlazan `libalpm`, que
+      # no existe en el runner de Ubuntu, así que no se prueban ahí, sin
       # contenedor de Arch (decisión del 12/10/2026 en Vasak-OS/.github#25).
-      pruebas_rust: -p vasak-store-protocol
+      pruebas_rust: -p vasak-store-protocol -p vasak-store-deeplink
       # Lo que pide el grafo en Linux, mirado con `cargo tree -i`:
       #
       #   build-essential  el compilador de C de los `-sys`

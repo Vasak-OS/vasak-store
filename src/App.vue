@@ -51,9 +51,17 @@ onMounted(async () => {
 
 	// Una segunda invocación (abrir un `vsk-store://` con la tienda ya abierta)
 	// llega por acá en vez de levantar otra ventana.
+	// Si el evento llega antes que la respuesta de `enlaceDeApertura()`, esa
+	// respuesta puede traer el enlace VIEJO de argv: Tauri no ordena el despacho
+	// de un evento contra el resultado de un invoke. El flag evita que el
+	// arranque en frío pise una navegación más nueva ya hecha por el evento.
+	let yaNavegoPorEnlace = false;
 	try {
 		unListenNavegar.value = await listen<AccionNavegacion>('navegar-a', (e) => {
-			router.push(destinoDe(e.payload));
+			yaNavegoPorEnlace = true;
+			router.push(destinoDe(e.payload)).catch((error: unknown) => {
+				console.error('No se pudo navegar al enlace recibido', error);
+			});
 		});
 	} catch (error: unknown) {
 		console.error('No se pudo escuchar la navegación por enlace', error);
@@ -62,7 +70,7 @@ onMounted(async () => {
 	// El deep-link con el que se abrió la app (arranque en frío).
 	try {
 		const accion = await enlaceDeApertura();
-		if (accion) await router.push(destinoDe(accion));
+		if (accion && !yaNavegoPorEnlace) await router.push(destinoDe(accion));
 	} catch (error: unknown) {
 		console.error('No se pudo abrir el enlace de apertura', error);
 	}

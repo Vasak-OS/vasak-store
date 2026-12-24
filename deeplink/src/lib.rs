@@ -1,12 +1,14 @@
 //! Ruteo de los deep-links `vsk-store://…` a una acción de navegación.
 //!
-//! A diferencia de `instancia_unica`, este módulo **no** se excluye de la
-//! cobertura: es lógica pura —parsear una URL y decidir a qué pantalla lleva—,
-//! sin nada de entorno. No toca ventanas, ni D-Bus, ni el sistema de archivos;
-//! `analizar` es una función total de `&str` a `Option<AccionNavegacion>`, así
-//! que se mide entera en el runner sin levantar el escritorio. El pegamento que
-//! sí depende del entorno —emitir el evento, enfocar la ventana— vive en
-//! `instancia_unica`, que es lo excluido.
+//! Esto es un crate **puro** a propósito: parsea una URL y decide a qué pantalla
+//! lleva, sin tocar ventanas, D-Bus ni el sistema de archivos. Por eso sí corre
+//! en el CI de store —y su cobertura va a Sonar—, a diferencia del resto de
+//! `vasak-store`, que enlaza libalpm y no compila en el runner (decisión
+//! Vasak-OS/.github#25). El pegamento que sí depende del entorno —emitir el
+//! evento, enfocar la ventana— vive en `instancia_unica`, dentro de `src-tauri`,
+//! que es lo excluido de la cobertura.
+//!
+//! `analizar` es una función total de `&str` a `Option<AccionNavegacion>`.
 
 use std::sync::Mutex;
 
@@ -23,8 +25,16 @@ const ESQUEMA: &str = "vsk-store";
 /// viene el paquete; se asume el repositorio, que es el caso común.
 const ORIGEN_POR_OMISION: &str = "repositorio";
 
-/// Las fuentes de paquete válidas en un detalle con fuente explícita.
-const ORIGENES: [&str; 4] = ["repositorio", "aur", "appimage", "local"];
+/// Las fuentes direccionables por nombre en un deep-link de detalle.
+///
+/// No son las cuatro fuentes del sistema: un AppImage o un paquete `local` **no**
+/// se pueden resolver por nombre en la base de paquetes. `DetailView` manda todo
+/// origen que no sea `aur` a pacman buscando por nombre, y ahí un AppImage no
+/// existe: el enlace abriría el paquete de repositorio que se llame igual, o
+/// diría que no existe. El flujo real de un AppImage o un paquete local es la
+/// sección `instaladas`, no un deep-link de detalle. Por eso sólo `repositorio`
+/// y `aur` son enlazables; `vsk-store://app/appimage/…` y `…/local/…` dan `None`.
+const ORIGENES_ENLAZABLES: &[&str] = &["repositorio", "aur"];
 
 /// A qué pantalla lleva un deep-link.
 ///
@@ -83,7 +93,7 @@ pub fn analizar(url: &str) -> Option<AccionNavegacion> {
 fn analizar_detalle(url: &Url) -> Option<AccionNavegacion> {
     let segs = segmentos(url)?;
     match segs.as_slice() {
-        [origen, nombre] if ORIGENES.contains(&origen.as_str()) => {
+        [origen, nombre] if ORIGENES_ENLAZABLES.contains(&origen.as_str()) => {
             Some(AccionNavegacion::Detalle {
                 origen: origen.clone(),
                 nombre: nombre.clone(),
@@ -99,6 +109,13 @@ fn analizar_detalle(url: &Url) -> Option<AccionNavegacion> {
 
 /// `vsk-store://buscar?q=<texto>`.
 fn analizar_buscar(url: &Url) -> Option<AccionNavegacion> {
+    // La búsqueda no lleva path: la forma es `vsk-store://buscar?q=…`. Si viene
+    // un segmento —o uno que no decodea a UTF-8, como `buscar/%FF?q=x`— el enlace
+    // es inválido, igual que en el resto del parser: un segmento roto no mueve la
+    // navegación. Se valida **antes** de leer la query, no después.
+    if !segmentos(url)?.is_empty() {
+        return None;
+    }
     // `query_pairs` percent-decodea solo, así que un `q=firefox%20esr` llega ya
     // como `firefox esr`.
     let texto = url
@@ -323,8 +340,11 @@ mod tests {
     }
 
     #[test]
-    fn detalle_con_todos_los_origenes_validos() {
-        for origen in ["repositorio", "aur", "appimage", "local"] {
+    fn detalle_acepta_los_origenes_enlazables() {
+        // Sólo `repositorio` y `aur` son direccionables por nombre en un
+        // deep-link; `appimage` y `local` no (ver `ORIGENES_ENLAZABLES`), y las
+        // pruebas de que dan `None` las deja qa.
+        for origen in ["repositorio", "aur"] {
             assert_eq!(
                 analizar(&format!("vsk-store://app/{origen}/x")),
                 Some(AccionNavegacion::Detalle {
@@ -356,6 +376,44 @@ mod tests {
         assert_eq!(analizar("vsk-store://app/%FF"), None);
         assert_eq!(analizar("vsk-store://categoria/%FF"), None);
         assert_eq!(analizar("vsk-store://instaladas/%FF"), None);
+    }
+
+    #[test]
+    fn appimage_y_local_no_se_rutean_a_detalle() {
+        // No son direccionables por nombre: un AppImage o un paquete local no
+        // tiene una ficha a la que apuntar desde afuera.
+        assert_eq!(analizar("vsk-store://app/appimage/firefox"), None);
+        assert_eq!(analizar("vsk-store://app/local/x"), None);
+    }
+
+    #[test]
+    fn repositorio_y_aur_explicitos_siguen_ruteando_a_detalle() {
+        assert_eq!(
+            analizar("vsk-store://app/repositorio/firefox"),
+            Some(AccionNavegacion::Detalle {
+                origen: "repositorio".to_string(),
+                nombre: "firefox".to_string(),
+            })
+        );
+        assert_eq!(
+            analizar("vsk-store://app/aur/pkg"),
+            Some(AccionNavegacion::Detalle {
+                origen: "aur".to_string(),
+                nombre: "pkg".to_string(),
+            })
+        );
+    }
+
+    #[test]
+    fn buscar_con_path_es_invalido_aunque_lleve_q() {
+        assert_eq!(analizar("vsk-store://buscar/%FF?q=editor"), None);
+        assert_eq!(analizar("vsk-store://buscar/extra?q=x"), None);
+        assert_eq!(
+            analizar("vsk-store://buscar?q=editor"),
+            Some(AccionNavegacion::Buscar {
+                texto: "editor".to_string(),
+            })
+        );
     }
 
     #[test]

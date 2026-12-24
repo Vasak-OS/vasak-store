@@ -5364,7 +5364,6 @@ dependencies = [
  "image",
  "jxl-oxide",
  "pacmanconf",
- "percent-encoding",
  "quick-xml",
  "raur",
  "reqwest",
@@ -5383,7 +5382,7 @@ dependencies = [
  "tauri-plugin-vsk-journal",
  "tempfile",
  "tokio",
- "url",
+ "vasak-store-deeplink",
  "vasak-store-protocol",
  "webkit2gtk",
  "zbus",
@@ -5404,6 +5403,16 @@ dependencies = [
  "tracing-subscriber",
  "vasak-store-protocol",
  "zbus",
+]
+
+[[package]]
+name = "vasak-store-deeplink"
+version = "0.12.0"
+dependencies = [
+ "percent-encoding",
+ "serde",
+ "serde_json",
+ "url",
 ]
 
 [[package]]

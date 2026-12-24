@@ -27,10 +27,6 @@ pub mod catalogo;
 mod cliente;
 mod comandos;
 mod commands;
-// Público para que las pruebas midan el parser de deep-links. A diferencia de
-// `instancia_unica`, no se excluye de la cobertura: es lógica pura. Ver
-// `enlace.rs`.
-pub mod enlace;
 // Pública para que la prueba de instancia única pueda medir `present_app_message`
 // sin levantar el escritorio. El resto del módulo es pegamento de entorno,
 // excluido de la cobertura en `app.yml` (ver el encabezado del módulo).
@@ -56,8 +52,9 @@ pub fn run() {
     tauri::Builder::default()
         // El enlace pendiente que deja una segunda instancia mientras la ventana
         // todavía arranca. Va junto al builder, antes de los plugins, porque el
-        // callback de instancia única lo usa. Ver `enlace::EnlacePendiente`.
-        .manage(enlace::EnlacePendiente::default())
+        // callback de instancia única lo usa. Ver
+        // `vasak_store_deeplink::EnlacePendiente`.
+        .manage(vasak_store_deeplink::EnlacePendiente::default())
         // El diario del sistema, con el nombre de esta aplicación. Va
         // **primero** de todos los plugins: instala el gancho de pánico, y un
         // pánico mientras arranca otro plugin es de los más probables y de los
