@@ -11,7 +11,12 @@ Comment[es]=Instalar y actualizar programas
 # de `tauri.conf.json`. Si alguien renombra el programa y se olvida de acá, el
 # lanzador del menú deja de abrir nada y no falla nada al compilar. Hay una
 # prueba que ata las dos cosas.
-Exec=vasak-store
+#
+# El `%u` pasa la URL cuando la tienda se abre por un enlace `vsk-store://…`
+# —«ver esta aplicación en la tienda» desde otra app o una página—. El binario
+# recibe el enlace como argumento y la instancia viva lo rutea a la ficha o la
+# sección correspondiente en vez de abrir una segunda ventana. Ver `enlace.rs`.
+Exec=vasak-store %u
 # El PNG que el empaquetador de Tauri instala en el tema hicolor sale de
 # `bundle.icon` y se llama como el `productName`, así que el nombre de acá es
 # ése y no otro. No lleva ruta: así lo resuelve el tema de iconos y un tema que
@@ -21,6 +26,12 @@ Terminal=false
 Categories=System;PackageManager;
 Keywords=software;package;install;update;store;
 Keywords[es]=programas;paquetes;instalar;actualizar;tienda;
+# El esquema de URL que la tienda maneja. Con esto el escritorio sabe que un
+# enlace `vsk-store://…` lo abre esta aplicación: `desktop-file-utils` lo
+# registra como manejador del esquema al instalar el paquete. Junto con el `%u`
+# del `Exec`, es lo que hace que «ver esta aplicación en la tienda» desde otra
+# app o una página termine en la ficha correcta de la instancia viva.
+MimeType=x-scheme-handler/vsk-store;
 # Lo que hace que el escritorio pueda unir esta entrada con la ventana abierta:
 # tiene que ser el `identifier` de `tauri.conf.json`. Decía `vasak-store`, que
 # no es el identificador de nada, así que el lanzador mostraba la tienda como si

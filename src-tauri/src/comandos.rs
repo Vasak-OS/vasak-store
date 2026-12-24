@@ -474,6 +474,30 @@ pub async fn quitar_appimage(estado: State<'_, Estado>, ruta: String) -> Result<
     resultado
 }
 
+/// A qué pantalla navegar al abrir la tienda, si llegó un deep-link
+/// `vsk-store://…`.
+///
+/// Primero drena lo pendiente —lo que dejó una segunda instancia mientras la
+/// ventana todavía arrancaba, que es la carrera que resuelve
+/// [`crate::enlace::EnlacePendiente`]— y, si no había nada, mira los argumentos
+/// de la línea de órdenes, que es el caso frío: la **primera** instancia abierta
+/// directamente con el enlace, `vasak-store vsk-store://app/firefox`.
+///
+/// La única excepción al `async` del encabezado, y a propósito: lo que la regla
+/// evita es congelar el hilo de GTK con algo que tarda, y acá no tarda nada
+/// —tomar un `Mutex` y leer `env::args`, microsegundos, sin E/S ni red—. Hacerlo
+/// `async` no mejoraría eso y encima obligaría a devolver un `Result`: Tauri no
+/// deja que un comando `async` que toma un `State` prestado devuelva un valor a
+/// secas, y acá no hay ningún error que ese `Result` pudiera llevar.
+#[tauri::command]
+pub fn enlace_de_apertura(
+    pendiente: State<'_, crate::enlace::EnlacePendiente>,
+) -> Option<crate::enlace::AccionNavegacion> {
+    pendiente
+        .tomar()
+        .or_else(|| crate::enlace::de_argumentos(std::env::args().skip(1)))
+}
+
 /// Arranca un AppImage.
 ///
 /// Se identifica por ruta y no por nombre porque ahora la lista incluye los que

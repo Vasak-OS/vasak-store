@@ -77,7 +77,18 @@ describe('la entrada del menú', () => {
 		// `Exec` tiene que ser el `productName`, que es como se llama el
 		// ejecutable. Renombrar el programa y olvidarse de acá deja una entrada
 		// del menú que no abre nada, y no falla nada al compilar.
-		expect(claves.get('Exec')).toBe(configuracion.productName);
+		//
+		// Termina en ` %u`: el código de campo que pasa la URL cuando se abre un
+		// enlace `vsk-store://…`. Sin él el escritorio lanza la tienda sin el
+		// argumento y el deep-link se pierde.
+		const exec = claves.get('Exec') ?? '';
+		expect(exec.startsWith(`${configuracion.productName} `)).toBe(true);
+		expect(exec.endsWith(' %u')).toBe(true);
+	});
+
+	test('registra el esquema vsk-store para que los enlaces la abran', () => {
+		const tipos = (claves.get('MimeType') ?? '').split(';').filter(Boolean);
+		expect(tipos).toContain('x-scheme-handler/vsk-store');
 	});
 
 	test('pide el icono por el nombre con el que se instala', () => {

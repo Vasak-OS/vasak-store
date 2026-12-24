@@ -10,21 +10,24 @@
 //! única pieza con lógica propia, `present_app_message`, queda factorizada y
 //! testeable, con su prueba en `tests/instancia_unica.rs`.
 
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 /// Con qué nombre se le pide al escritorio traer la ventana al frente. Es el
 /// `identifier` de `tauri.conf.json` sin el prefijo del dominio: el mismo
 /// app-id con el que el escritorio une la entrada del menú con la ventana.
 const APP_ID: &str = "vasak-store";
 
+/// El evento con el que la segunda invocación le pasa a la primera a qué
+/// pantalla navegar. El frontend lo escucha con `listen`.
+const EVENTO_NAVEGAR: &str = "navegar-a";
+
 /// Trae al frente la ventana `main` de la instancia que ya estaba corriendo.
 ///
-/// Lo llama el callback de `tauri-plugin-single-instance`, que corre **dentro**
-/// del proceso vivo: la segunda invocación sólo dispara esto y sale, sin un
-/// segundo backend. La tienda no recibe argumentos —su `.desktop` lanza
-/// `vasak-store` sin `%u`/`%f`—, así que alcanza con el foco: no hay nada que
-/// rutear. (El ruteo de deep-links `vsk-store://…` es una feature aparte, ver
-/// el cuerpo del PR.)
+/// Lo llama `reabrir`, que a su vez corre desde el callback de
+/// `tauri-plugin-single-instance`, **dentro** del proceso vivo: la segunda
+/// invocación sólo dispara esto y sale, sin un segundo backend. Enfocar es la
+/// mitad del trabajo de reabrir; la otra —rutear el deep-link `vsk-store://…`
+/// si lo hay— la hace `reabrir`.
 pub fn traer_al_frente(app: &AppHandle) {
     // El foco directo sólo aplica si la ventana ya existe. Una segunda
     // invocación podría llegar mientras el primer proceso todavía está creando
@@ -41,6 +44,32 @@ pub fn traer_al_frente(app: &AppHandle) {
     // D-Bus, igual que vasak-settings y vasak-text. Va siempre, exista o no la
     // ventana todavía.
     tauri::async_runtime::spawn(pedir_al_frente());
+}
+
+/// Lo que corre al reabrir la tienda: traerla al frente y, si la reapertura
+/// trae un deep-link `vsk-store://…`, rutear a esa pantalla.
+///
+/// Lo llama el callback de `tauri-plugin-single-instance`, **dentro** del
+/// proceso vivo (ver el encabezado del módulo): la segunda invocación sólo
+/// dispara esto y sale, sin un segundo backend. El parseo del enlace vive en
+/// `crate::enlace`, que es lógica pura y sí se mide; acá queda sólo el pegamento
+/// de entorno —enfocar, emitir el evento— que `app.yml` excluye.
+pub fn reabrir(app: &AppHandle, argv: Vec<String>) {
+    traer_al_frente(app);
+
+    // El primer argumento es el ejecutable; los deep-links vienen después, igual
+    // que en `vasak-text`.
+    if let Some(accion) = crate::enlace::de_argumentos(argv.into_iter().skip(1)) {
+        // Se guarda **y** se emite, por la misma carrera que en `vasak-text`: un
+        // evento emitido antes de que el frontend registre su `listen` no llega
+        // a nadie, y eso pasa si la ventana todavía está arrancando. Guardado, lo
+        // recoge el comando `enlace_de_apertura`. Ver `crate::enlace::EnlacePendiente`.
+        app.state::<crate::enlace::EnlacePendiente>()
+            .guardar(accion.clone());
+        if let Some(ventana) = app.get_webview_window("main") {
+            let _ = ventana.emit(EVENTO_NAVEGAR, accion);
+        }
+    }
 }
 
 /// Le pide al escritorio que ponga esta ventana adelante.

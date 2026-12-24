@@ -65,6 +65,13 @@ rustls = { version = "0.23", default-features = false, features = ["ring"] }
 # Los flujos de señales de zbus son `Stream`, y `select!` sobre varios pide esto.
 futures-util = "0.3"
 
+# Parsear los deep-links `vsk-store://…` que llegan al reabrir la tienda. Ver
+# `enlace.rs`. Ya estaba en el árbol vía `reqwest`; acá se declara como
+# dependencia directa. `percent-encoding` decodea a mano los segmentos del path,
+# que `url` no decodea (sí decodea la query).
+url = "2"
+percent-encoding = "2"
+
 # Los plugins del escritorio. Los cuatro, no dos: una aplicación de VasakOS
 # tiene que hablar el idioma de la sesión y abrir el menú del sistema con el
 # clic derecho.
