@@ -74,6 +74,9 @@ tauri-plugin-i18n-vsk = "2.1.1"
 tauri-plugin-vsk-contextual-menu = "2"
 tauri-plugin-shell = "2"
 tauri-plugin-vsk-journal = "2"
+# Una sola instancia: el callback corre dentro del proceso vivo y trae su
+# ventana al frente en vez de levantar un segundo backend. Ver `instancia_unica`.
+tauri-plugin-single-instance = "2"
 
 # Para la ventana sin decoración: la barra propia necesita mover y redimensionar.
 gtk = "0.18"
